@@ -1,0 +1,2379 @@
+{
+  "name": "proyecto email n8n",
+  "nodes": [
+    {
+      "parameters": {
+        "html": "={{ $json.snippet }}",
+        "options": {}
+      },
+      "id": "5cb6e79d-96fb-4985-9cfd-7ed66ad744b5",
+      "name": "Markdown",
+      "type": "n8n-nodes-base.markdown",
+      "position": [
+        272,
+        960
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "mode": "retrieve-as-tool",
+        "toolName": "company_knowladge_base",
+        "toolDescription": "Extracts information regarding the request made.",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "=empresa_info",
+          "mode": "id"
+        },
+        "includeDocumentMetadata": false,
+        "options": {}
+      },
+      "id": "c968cb9e-4df0-4b6d-9bf5-bb843c15c406",
+      "name": "Qdrant Vector Store",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "position": [
+        176,
+        1584
+      ],
+      "typeVersion": 1,
+      "credentials": {
+        "qdrantApi": {
+          "id": "IVtTNnA9g1g9Ajms",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "82dfc1a4-ffcf-4477-90b8-b50f9292b84e",
+      "name": "Embeddings OpenAI",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "position": [
+        160,
+        1744
+      ],
+      "typeVersion": 1.2,
+      "credentials": {
+        "openAiApi": {
+          "id": "n2NAA6AlYKaS8zfn",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "inputText": "=You must classify the following email::\n\n{{ $json.response.text }}",
+        "categories": {
+          "categories": [
+            {
+              "category": "Company info request",
+              "description": "Company info request"
+            },
+            {
+              "category": "Job application",
+              "description": "Email de un candidato que quiere aplicar a un puesto de trabajo en {{COMPANY_NAME}}, incluye CV o solicitud de empleo"
+            },
+            {
+              "category": "Project inquiry",
+              "description": "Email de una empresa o persona interesada en contratar servicios de automatización, chatbots con IA, integraciones entre sistemas o consultoría con {{COMPANY_NAME}}"
+            }
+          ]
+        },
+        "options": {
+          "multiClass": false,
+          "fallback": "other",
+          "systemPromptTemplate": "Please classify the text provided by the user into one of the following categories: {categories}, and use the provided formatting instructions below. Don't explain, and only output the json.\n",
+          "enableAutoFixing": true
+        }
+      },
+      "id": "f59de7ea-fbf3-424c-bdb5-2cfb93218a9e",
+      "name": "Email Classifier",
+      "type": "@n8n/n8n-nodes-langchain.textClassifier",
+      "position": [
+        864,
+        960
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "operationMode": "nodeInputBinary",
+        "options": {
+          "binaryDataKey": "={{ $json.data }}",
+          "summarizationMethodAndPrompts": {
+            "values": {
+              "combineMapPrompt": "=Write a concise summary of the following in max 100 words:\n\n\"{{ $json.data }}\"\n",
+              "prompt": "=Write a concise summary of the following in max 100 words:\n\n\"{{ $json.data }}\"\n\nDo not enter the total number of words used."
+            }
+          }
+        }
+      },
+      "id": "412e4c3e-f981-4876-9658-b2bd47145c37",
+      "name": "Email Summarization Chain",
+      "type": "@n8n/n8n-nodes-langchain.chainSummarization",
+      "position": [
+        496,
+        960
+      ],
+      "typeVersion": 2
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Write the text to reply to the following email:\n\n{{ $json.response.text }}",
+        "options": {
+          "systemMessage": "Eres un experto en responder emails profesionales para LUMA Automatizaciones. \nResponde basándote en la información de la empresa que tienes disponible.\nSé conciso, profesional y no excedas 100 palabras.\nResponde siempre en español.\nNo incluyas firma ni datos de contacto, eso se agrega después.\nSi el email menciona el nombre del remitente, úsalo para personalizar la respuesta."
+        }
+      },
+      "id": "b54b7e20-41ab-456f-89c5-82d527aa9862",
+      "name": "Write email",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "position": [
+        48,
+        1312
+      ],
+      "typeVersion": 1.7
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Review at the following email:\n\n{{ $json.output }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=Eres un experto en revisar y estructurar emails profesionales antes de enviarlos.\nTu tarea es revisar el email y devolverlo ÚNICAMENTE en formato HTML limpio, sin explicaciones, sin comentarios, sin bloques de código markdown, sin texto adicional antes o después del HTML.\n\nReglas:\n- Devuelve SOLO el HTML, nada más\n- No agregues ```html ni ``` ni ningún texto explicativo\n- No superes las 100 palabras en el cuerpo del email\n- Usa etiquetas HTML básicas: <p>, <b>, <br>\n- Al final del email SIEMPRE incluye una firma profesional usando los datos de contacto de la empresa que encuentres en la base de conocimiento, incluyendo nombre de la empresa, email, teléfono y sitio web"
+            }
+          ]
+        }
+      },
+      "id": "d81fa997-dbc7-4400-b571-952e759840c8",
+      "name": "Review email",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "position": [
+        544,
+        1312
+      ],
+      "typeVersion": 1.5
+    },
+    {
+      "parameters": {},
+      "id": "3561dd4a-3e12-45e6-871e-681c3190d2f5",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "position": [
+        -240,
+        -128
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://e27056a2-e5f1-41ae-8d70-cbff1b416350.us-east4-0.gcp.cloud.qdrant.io/collections/empresa_info/points/delete",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{\n \"filter\": {}\n}",
+        "options": {}
+      },
+      "id": "01c70fa8-4b77-4abb-824b-c374f0c6e5a5",
+      "name": "Refresh collection",
+      "type": "n8n-nodes-base.httpRequest",
+      "position": [
+        48,
+        -16
+      ],
+      "typeVersion": 4.2,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "bdzUXtYwALezPHgn",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "fileFolder",
+        "filter": {
+          "driveId": {
+            "__rl": true,
+            "mode": "list",
+            "value": "My Drive",
+            "cachedResultUrl": "https://drive.google.com/drive/my-drive",
+            "cachedResultName": "My Drive"
+          },
+          "folderId": {
+            "__rl": true,
+            "value": "=1aS1FAoB5K71QjpjG-I_GMmK64BM6tlCl",
+            "mode": "id"
+          }
+        },
+        "options": {}
+      },
+      "id": "dd01a246-9d8c-4676-b125-221737c7752c",
+      "name": "Get folder",
+      "type": "n8n-nodes-base.googleDrive",
+      "position": [
+        288,
+        -16
+      ],
+      "typeVersion": 3,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "dDqU7joG0u696otx",
+          "name": "Google Drive OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "download",
+        "fileId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $json.id }}"
+        },
+        "options": {
+          "googleFileConversion": {
+            "conversion": {
+              "docsToFormat": "text/plain"
+            }
+          }
+        }
+      },
+      "id": "e35eb286-013f-4009-84b2-798c4924ce4a",
+      "name": "Download Files",
+      "type": "n8n-nodes-base.googleDrive",
+      "position": [
+        496,
+        -16
+      ],
+      "typeVersion": 3,
+      "credentials": {
+        "googleDriveOAuth2Api": {
+          "id": "dDqU7joG0u696otx",
+          "name": "Google Drive OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "dataType": "binary",
+        "options": {}
+      },
+      "id": "84604860-a2f5-4dd1-9f8f-b485ae8c49f2",
+      "name": "Default Data Loader",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "position": [
+        880,
+        192
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "chunkSize": 300,
+        "chunkOverlap": 30
+      },
+      "id": "5498c37a-4fdc-44ed-adf2-24d2544893d5",
+      "name": "Token Splitter",
+      "type": "@n8n/n8n-nodes-langchain.textSplitterTokenSplitter",
+      "position": [
+        864,
+        352
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "mode": "insert",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "=empresa_info",
+          "mode": "id"
+        },
+        "options": {}
+      },
+      "id": "b4f2014d-3e99-423e-93e2-eed6fbd41d67",
+      "name": "Qdrant Vector Store1",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "position": [
+        736,
+        -16
+      ],
+      "typeVersion": 1,
+      "credentials": {
+        "qdrantApi": {
+          "id": "IVtTNnA9g1g9Ajms",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "58d623c4-a985-4704-b2d2-ae12145d0938",
+      "name": "Embeddings OpenAI1",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "position": [
+        768,
+        224
+      ],
+      "typeVersion": 1.1,
+      "credentials": {
+        "openAiApi": {
+          "id": "n2NAA6AlYKaS8zfn",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "f33c032a-3df7-4cdf-b702-43c66e508da5",
+      "name": "Do nothing",
+      "type": "n8n-nodes-base.noOp",
+      "position": [
+        1536,
+        1248
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "id": "855701a1-413b-4728-b5ca-aab35bcb8c78",
+      "name": "OpenAI",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "position": [
+        -32,
+        1552
+      ],
+      "typeVersion": 1.2,
+      "credentials": {
+        "openAiApi": {
+          "id": "n2NAA6AlYKaS8zfn",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-4o-mini",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "id": "29c38bdb-4119-429e-9318-1443a6eca450",
+      "name": "OpenAI 4-o-mini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "position": [
+        864,
+        1136
+      ],
+      "typeVersion": 1.2,
+      "credentials": {
+        "openAiApi": {
+          "id": "n2NAA6AlYKaS8zfn",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "id": "fd6a0f74-6c03-486b-bb02-0a8cd31121b7",
+      "name": "gpt-4o-mini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "position": [
+        480,
+        1136
+      ],
+      "typeVersion": 1.2,
+      "credentials": {
+        "openAiApi": {
+          "id": "n2NAA6AlYKaS8zfn",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "options": {}
+      },
+      "id": "5d5700af-e5cf-4cc8-8e2f-7735cf863445",
+      "name": "OpenAi gpt-4o-mini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "position": [
+        544,
+        1520
+      ],
+      "typeVersion": 1.2,
+      "credentials": {
+        "openAiApi": {
+          "id": "n2NAA6AlYKaS8zfn",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "labelIds": [
+            "INBOX",
+            "UNREAD"
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        48,
+        960
+      ],
+      "id": "c34e90ff-e313-42f0-a862-994ac3988412",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xxwzb9hlFA5mLwdM",
+          "name": "Gmail account"
+        }
+      },
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}",
+        "message": "={{ $json.text }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        736,
+        1584
+      ],
+      "id": "0c63122b-01c2-412a-a5df-b607d23a30f3",
+      "name": "Reply to a message",
+      "webhookId": "7fcf24ab-2ace-47b2-b29c-65c8d8b28a1f",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xxwzb9hlFA5mLwdM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        944,
+        1584
+      ],
+      "id": "3ee15e61-c9e8-4b13-af39-250bb87cb7eb",
+      "name": "Mark a message as read",
+      "webhookId": "5d15920a-fe12-4213-bbde-92a724a01ef6",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xxwzb9hlFA5mLwdM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "pdf",
+        "binaryPropertyName": "attachment_0",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.1,
+      "position": [
+        1232,
+        704
+      ],
+      "id": "810ee70d-972d-4cfa-96a2-55f2c861faac",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        2848,
+        720
+      ],
+      "id": "1b829f43-48f3-4260-87b2-c745f7986b03",
+      "name": "OpenAI Chat Model1",
+      "credentials": {
+        "openAiApi": {
+          "id": "n2NAA6AlYKaS8zfn",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Basándote en la siguiente información de la empresa, extrae SOLO los datos de contacto en formato JSON con estos campos: email, telefono, sitio_web, nombre_empresa.\n\nInformación:\n{{ $json.document.pageContent }}\n\nResponde SOLO con el JSON, sin explicaciones.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        2704,
+        544
+      ],
+      "id": "163df185-6e92-4706-8e96-07e9f2852056",
+      "name": "Basic LLM Chain1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        2544,
+        688
+      ],
+      "id": "a1fce1e6-db65-4885-9a80-4d0c2252cf80",
+      "name": "Embeddings OpenAI2",
+      "credentials": {
+        "openAiApi": {
+          "id": "n2NAA6AlYKaS8zfn",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "load",
+        "qdrantCollection": {
+          "__rl": true,
+          "value": "empresa_info",
+          "mode": "list",
+          "cachedResultName": "empresa_info"
+        },
+        "prompt": "información de contacto email teléfono sitio web LUMA",
+        "topK": 2,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        2352,
+        544
+      ],
+      "id": "22888e19-284b-4e72-86bf-af6aeb1e9abd",
+      "name": "Qdrant Vector Store2",
+      "credentials": {
+        "qdrantApi": {
+          "id": "IVtTNnA9g1g9Ajms",
+          "name": "Qdrant account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}",
+        "message": "=<p>Estimado/a <b>{{ JSON.parse($('Basic LLM Chain').item.json.text).nombre_candidato }}</b>,</p>  <p>Hemos recibido tu solicitud para el puesto de <b>{{ JSON.parse($('Basic LLM Chain').item.json.text).puesto_aplicado }}</b> en LUMA Automatizaciones.</p>  <p>Nuestro equipo de RH revisará tu perfil y te contactará en un plazo de 3 a 5 días hábiles.</p>  <p>Gracias por tu interés en formar parte de LUMA.</p>  <br> <p>Saludos cordiales,<br> <b>Equipo de Recursos Humanos</b><br> {{ JSON.parse($('Basic LLM Chain1').item.json.text).nombre_empresa }}<br> {{ JSON.parse($('Basic LLM Chain1').item.json.text).email }}<br> {{ JSON.parse($('Basic LLM Chain1').item.json.text).telefono }}<br> {{ JSON.parse($('Basic LLM Chain1').item.json.text).sitio_web }}</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3024,
+        544
+      ],
+      "id": "4c6bba37-264d-422d-a3d5-88a8738e3e89",
+      "name": "Reply to a message1",
+      "webhookId": "1a2477ae-9552-4adc-836b-0491216b982b",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xxwzb9hlFA5mLwdM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1HxTIR_JuKeZE7VwK6G7MPlowpZDvGGTN7CAbgVZNvC4",
+          "mode": "list",
+          "cachedResultName": "candidatos_luma",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HxTIR_JuKeZE7VwK6G7MPlowpZDvGGTN7CAbgVZNvC4/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Hoja 1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1HxTIR_JuKeZE7VwK6G7MPlowpZDvGGTN7CAbgVZNvC4/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Fecha": "={{ $now }}",
+            "Nombre": "={{ JSON.parse($json.text).nombre_candidato }}",
+            "Puesto": "={{ JSON.parse($json.text).puesto_aplicado }}",
+            "Email": "={{ JSON.parse($json.text).email_candidato }}",
+            "Telefono": "={{ JSON.parse($json.text).telefono }}",
+            "Experiencia": "={{ JSON.parse($json.text).experiencia_años }}",
+            "Habilidades": "={{ JSON.parse($json.text).habilidades_principales }}",
+            "Educacion": "={{ JSON.parse($json.text).nivel_educacion }}",
+            "Puntuacion": "={{ JSON.parse($json.text).puntuacion }}",
+            "Documentos": "={{ JSON.parse($json.text).documentos_adjuntos }}",
+            "Faltan_documentos": "={{ JSON.parse($json.text).faltan_documentos }}",
+            "Notas": "={{ JSON.parse($json.text).notas }}",
+            "Estado": "Nuevo"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Fecha",
+              "displayName": "Fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Nombre",
+              "displayName": "Nombre",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Puesto",
+              "displayName": "Puesto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Telefono",
+              "displayName": "Telefono",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Experiencia",
+              "displayName": "Experiencia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Habilidades",
+              "displayName": "Habilidades",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Educacion",
+              "displayName": "Educacion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Puntuacion",
+              "displayName": "Puntuacion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Documentos",
+              "displayName": "Documentos",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Faltan_documentos",
+              "displayName": "Faltan_documentos",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Notas",
+              "displayName": "Notas",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Estado",
+              "displayName": "Estado",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        2144,
+        512
+      ],
+      "id": "6a40d1c1-49fc-4e9b-a528-9d9242ca5f83",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "phOsxSrKTdEpfmON",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1456,
+        864
+      ],
+      "id": "7837065d-0dfb-46b8-bbfd-7418b7878f11",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "n2NAA6AlYKaS8zfn",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analiza el siguiente email de aplicación de trabajo para LUMA Automatizaciones y extrae la información en formato JSON:\n\nEMAIL:\n{{ $('Email Summarization Chain').item.json.response.text }}\n\nCV (PDF):\n{{ $('Extract from File').item.json.text }}\n\nExtrae:\n- nombre_candidato\n- puesto_aplicado (desarrollador, vendedor, o arquitecto de workflows)\n- email_candidato\n- telefono (si menciona)\n- experiencia_años\n- habilidades_principales (lista)\n- nivel_educacion\n- puntuacion (del 1 al 10 según qué tan apto parece para el puesto)\n- documentos_adjuntos (CV, carta presentación, etc.)\n- faltan_documentos (true/false)\n- notas\n\nResponde SOLO con el JSON, sin explicaciones ni texto adicional.\n\nIMPORTANTE: Responde ÚNICAMENTE con el JSON puro, sin bloques de código, sin ```json, sin ``` al inicio ni al final.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1456,
+        640
+      ],
+      "id": "769aa1ea-203d-44a5-a61c-e2fcc7193188",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}",
+        "simple": false,
+        "options": {
+          "downloadAttachments": true
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1072,
+        704
+      ],
+      "id": "2309ac50-cc16-4aec-8eb9-46b460c48ecd",
+      "name": "Get a message",
+      "webhookId": "0cec3da3-06a3-4eac-8a31-c93d02e46bc0",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xxwzb9hlFA5mLwdM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ca595618-4d7d-47bc-a069-046b51d3729f",
+              "leftValue": "={{ JSON.parse($json.text).puntuacion }}",
+              "rightValue": 6,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1728,
+        640
+      ],
+      "id": "f3d49d6a-2021-4004-b798-64fb9e7bb801",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}",
+        "message": "=Estimado/a {{ JSON.parse($('Basic LLM Chain').item.json.text).nombre_candidato }},  Gracias por tu interés en formar parte de LUMA Automatizaciones.  Después de revisar tu perfil, en este momento no contamos con una posición que se alinee con tu experiencia. Sin embargo, conservaremos tu información para futuras oportunidades.  ¡Mucho éxito en tu búsqueda!  Equipo LUMA Automatizaciones",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1616,
+        960
+      ],
+      "id": "6bba4ec6-bf8a-4f7a-8927-63220d21ba02",
+      "name": "Reply to a message2",
+      "webhookId": "79ec1942-947f-47b2-b4c5-477e63743c01",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xxwzb9hlFA5mLwdM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "ddb17876-ef11-4489-a05b-8a72b6fc5ad7",
+              "leftValue": "={{ JSON.parse($json.text).faltan_documentos }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1936,
+        624
+      ],
+      "id": "70a84b8b-bebd-4b18-9be5-d265707c9b00",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}",
+        "message": "=Estimado/a {{ JSON.parse($('Basic LLM Chain').item.json.text).nombre_candidato }},  Gracias por tu interés en unirte a LUMA Automatizaciones.  Hemos recibido tu solicitud, sin embargo notamos que faltan algunos documentos para completar tu expediente. Te pedimos amablemente que nos envíes:  - CV actualizado (si no lo adjuntaste) - Carta de presentación  Una vez que los recibamos, continuaremos con la revisión de tu perfil.  ¡Gracias por tu tiempo!  Equipo LUMA Automatizaciones",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2016,
+        1120
+      ],
+      "id": "68deb667-d59c-4ade-ba53-52ba1931648e",
+      "name": "Reply to a message3",
+      "webhookId": "62cd2ae2-a5b2-46cd-8270-da601217ba6c",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "3Uxwj6bC0nYgP3JP",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $('Gmail Trigger').item.json.threadId }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1824,
+        960
+      ],
+      "id": "b3fdb549-dfce-4580-9081-c00c8961ebaa",
+      "name": "Mark a message as read1",
+      "webhookId": "7ae6f4dd-3f03-4fec-a109-fa74be71f9c2",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xxwzb9hlFA5mLwdM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $('Gmail Trigger').item.json.threadId }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2224,
+        1120
+      ],
+      "id": "280425d6-7b4e-47e7-9547-be145332b6bc",
+      "name": "Mark a message as read2",
+      "webhookId": "642ea02b-ae95-42b4-9aba-e5bd52b69bbf",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xxwzb9hlFA5mLwdM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $('Get a message').item.json.id }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3232,
+        544
+      ],
+      "id": "5b2f010e-c7ed-48aa-88ef-86c914117d74",
+      "name": "Mark a message as read3",
+      "webhookId": "f1baaa12-e865-47e6-a793-e069d6aac7f5",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xxwzb9hlFA5mLwdM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "{{RH_EMAIL}}",
+        "subject": "=🆕 Nuevo candidato: {{ JSON.parse($('Basic LLM Chain').item.json.text).nombre_candidato }}",
+        "message": "=<h2>Nuevo candidato recibido</h2>  <p><b>Nombre:</b> {{ JSON.parse($('Basic LLM Chain').item.json.text).nombre_candidato }}</p> <p><b>Puesto:</b> {{ JSON.parse($('Basic LLM Chain').item.json.text).puesto_aplicado }}</p> <p><b>Email:</b> {{ JSON.parse($('Basic LLM Chain').item.json.text).email_candidato }}</p> <p><b>Teléfono:</b> {{ JSON.parse($('Basic LLM Chain').item.json.text).telefono }}</p> <p><b>Experiencia:</b> {{ JSON.parse($('Basic LLM Chain').item.json.text).experiencia_años }} años</p> <p><b>Puntuación:</b> {{ JSON.parse($('Basic LLM Chain').item.json.text).puntuacion }}/10</p> <p><b>Notas:</b> {{ JSON.parse($('Basic LLM Chain').item.json.text).notas }}</p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3440,
+        544
+      ],
+      "id": "d1c5577f-efa5-4864-aa9b-d3104e427a09",
+      "name": "Send a message",
+      "webhookId": "cf6e5e7f-d1d5-4b12-b612-5d2fa516bea4",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xxwzb9hlFA5mLwdM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analiza el siguiente email de un cliente potencial para LUMA Automatizaciones y extrae la información en formato JSON:\n\nEMAIL:\n{{ $('Email Summarization Chain').item.json.response.text }}\n\nExtrae:\n- nombre_cliente\n- empresa (si menciona, sino null)\n- email_cliente\n- telefono (si menciona, sino null)\n- servicio_interes (automatizaciones, chatbots, integraciones, consultoria)\n- descripcion_necesidad (resumen de lo que necesita en max 50 palabras)\n- quiere_reunion (true/false — usa estas reglas:\n    * true si menciona reunión, llamada, videollamada, cita, junta o agendar\n    * true si pide cotización o propuesta formal\n    * true si su necesidad es compleja\n    * true si pregunta disponibilidad o horarios\n    * TRUE por defecto si hay intención de contratar\n    * false SOLO si claramente solo quiere información general sin intención de contratar)\n- disponibilidad (si menciona dias u horarios, sino null)\n- sentimiento (positivo/neutro/negativo — según el tono del email)\n- urgencia (alta/media/baja — según qué tan urgente parece su necesidad)\n- notas\n\nIMPORTANTE: En caso de duda siempre pon quiere_reunion en true.\nResponde SOLO con el JSON puro, sin bloques de código, sin ```json, sin ``` al inicio ni al final.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        1472,
+        1584
+      ],
+      "id": "7b419867-0e27-4df0-8efb-a6315c52b5e3",
+      "name": "Basic LLM Chain2"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        1456,
+        1792
+      ],
+      "id": "5c964257-4d71-4238-a518-b5151ba39902",
+      "name": "OpenAI Chat Model2",
+      "credentials": {
+        "openAiApi": {
+          "id": "n2NAA6AlYKaS8zfn",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "916078e6-d2f0-4316-8933-12c1984234ef",
+              "leftValue": "={{ JSON.parse($json.text).quiere_reunion }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1808,
+        1584
+      ],
+      "id": "cdc7ee45-0463-48a8-a4ca-0d00d043f5c9",
+      "name": "If2"
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}",
+        "message": "=<p>Estimado/a {{ JSON.parse($('Basic LLM Chain2').item.json.text).nombre_cliente }},</p>  <p>Gracias por contactar a <b>{{COMPANY_NAME}}</b>. Hemos recibido tu mensaje y con gusto te compartimos información sobre nuestros servicios.</p>  <p>En LUMA nos especializamos en:</p> <p>🤖 <b>Automatizaciones con n8n/Make</b> — eliminamos tareas repetitivas y optimizamos tus procesos<br> 🔗 <b>Integraciones entre sistemas</b> — conectamos tus herramientas para que trabajen juntas<br> 💬 <b>Chatbots con IA</b> — atención al cliente 24/7 con inteligencia artificial<br> 🔍 <b>Consultoría y diagnóstico</b> — analizamos tu negocio y proponemos la mejor solución</p>  <p>Basándonos en tu mensaje, creemos que podemos ayudarte con <b>{{ JSON.parse($('Basic LLM Chain2').item.json.text).servicio_interes }}</b>.</p>  <p>Si en algún momento deseas agendar una reunión sin compromiso para conocer más detalles, con gusto lo hacemos.</p>  <p>¡Quedamos a tus órdenes!</p>",
+        "options": {
+          "emailType": "html"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1856,
+        1904
+      ],
+      "id": "f3b473f7-0ee6-4c3a-a4a9-d9f79ec59f4a",
+      "name": "Reply to a message5",
+      "webhookId": "a7da2721-0600-4cce-94c6-a5ce44020b80",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xxwzb9hlFA5mLwdM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2064,
+        1904
+      ],
+      "id": "dd950f65-0662-4a1c-b12f-0a45f7b26f5a",
+      "name": "Mark a message as read5",
+      "webhookId": "1c63a04b-9a0d-4b8e-94b1-b1400372db6a",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xxwzb9hlFA5mLwdM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "resource": "calendar",
+        "calendar": {
+          "__rl": true,
+          "value": "{{COMPANY_EMAIL}}",
+          "mode": "list",
+          "cachedResultName": "{{COMPANY_EMAIL}}"
+        },
+        "timeMin": "={{ $now.toISO() }}",
+        "timeMax": "={{ $now.plus({days: 7}).toISO() }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        2000,
+        1520
+      ],
+      "id": "2d518e51-32c2-4674-af26-aa19d0832282",
+      "name": "Get availability in a calendar",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "Yc9dyaMhUceJ4rfw",
+          "name": "Google Calendar OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Analiza los datos de disponibilidad del calendario de LUMA y genera exactamente 3 opciones de horario disponibles para reunión.\n\nDATOS DEL CALENDARIO:\n{{ JSON.stringify($json) }}\n\nREGLAS:\n- Horario laboral: Lunes a Viernes, 9:00 AM a 6:00 PM (hora de México, UTC-6)\n- Cada reunión dura 1 hora\n- Propón los próximos 3 slots disponibles dentro de los próximos 7 días\n- Si no hay datos claros de ocupación, propón horarios estándar: 10am, 12pm, 3pm en los próximos días hábiles\n- Formato de fecha: \"Día, DD de Mes a las HH:MM AM/PM\" (ej: \"Martes, 16 de abril a las 10:00 AM\")\n- Incluye también el ISO string de cada fecha para procesamiento\n\nResponde SOLO con este JSON:\n{\n  \"opcion_1\": {\"fecha_legible\": \"...\", \"fecha_iso\": \"2026-04-16T10:00:00-06:00\"},\n  \"opcion_2\": {\"fecha_legible\": \"...\", \"fecha_iso\": \"2026-04-16T12:00:00-06:00\"},\n  \"opcion_3\": {\"fecha_legible\": \"...\", \"fecha_iso\": \"2026-04-17T10:00:00-06:00\"}\n}\n\nSin explicaciones, sin bloques de código, solo el JSON.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        2208,
+        1520
+      ],
+      "id": "cc4c28b2-ad05-4917-9385-9c5f76196a58",
+      "name": "Basic LLM Chain3"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        2208,
+        1680
+      ],
+      "id": "0d96c038-0d4a-4121-aebd-9274d5b7a3a2",
+      "name": "OpenAI Chat Model3",
+      "credentials": {
+        "openAiApi": {
+          "id": "n2NAA6AlYKaS8zfn",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Redacta un email profesional en español para enviarle al cliente que solicitó una reunión con LUMA Automatizaciones.\n\nDATOS DEL CLIENTE:\n{{ $('Basic LLM Chain2').item.json.text }}\n\nOPCIONES DE HORARIO DISPONIBLES:\n{{ $json.text }}\n\nEl email debe:\n- Saludar al cliente por su nombre\n- Agradecer su interés en LUMA\n- Presentar las 3 opciones de horario de forma clara y numerada\n- Mencionar que la reunión será por videollamada (Google Meet)\n- Pedirle que responda confirmando cuál opción prefiere (1, 2 o 3)\n- Ser conciso, máximo 150 palabras\n- Tono profesional pero cercano\n\nResponde SOLO con el HTML del email usando etiquetas básicas: <p>, <b>, <br>, <ol>, <li>. Sin explicaciones.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        2528,
+        1520
+      ],
+      "id": "97966d94-890f-478d-83b7-8b07e1fe0da2",
+      "name": "Basic LLM Chain4"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        2544,
+        1664
+      ],
+      "id": "860588de-4de1-4a16-b1b0-733e8ea53580",
+      "name": "OpenAI Chat Model4",
+      "credentials": {
+        "openAiApi": {
+          "id": "n2NAA6AlYKaS8zfn",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}",
+        "message": "={{ $json.text }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        2848,
+        1520
+      ],
+      "id": "1fcba802-3979-44c8-a48e-3f7eee21e920",
+      "name": "Reply to a message6",
+      "webhookId": "cce1fb9c-9d73-4ee0-9e86-fdec44808f33",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xxwzb9hlFA5mLwdM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "filters": {
+          "labelIds": [
+            "INBOX",
+            "UNREAD"
+          ],
+          "q": "subject:(Re:) -from:{{COMPANY_EMAIL}}"
+        }
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        2400
+      ],
+      "id": "d4df6327-c116-4db9-b8c7-01b394792001",
+      "name": "Gmail Trigger1",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xxwzb9hlFA5mLwdM",
+          "name": "Gmail account"
+        }
+      },
+      "disabled": false
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=El cliente respondió al email de opciones de reunión con LUMA Automatizaciones.\n\nRESPUESTA DEL CLIENTE:\n{{ $json.snippet }}\n\nAnaliza su respuesta y extrae la información en formato JSON:\n{\n  \"confirmo_reunion\": true/false,\n  \"opcion_elegida\": 1/2/3 o null si no eligió ninguna,\n  \"fecha_iso\": \"ISO string de la fecha elegida o null\",\n  \"fecha_legible\": \"Texto legible de la fecha elegida o null\",\n  \"nombre_cliente\": \"nombre si lo menciona o null\",\n  \"email_cliente\": \"email del remitente si aparece o null\",\n  \"mensaje_especial\": \"si el cliente pidió algo especial como cambio de hora o tiene pregunta, anótalo aquí, sino null\"\n}\n\nSi el cliente dice \"1\", \"opción 1\", \"el primero\", \"primera opción\" = opcion_elegida: 1\nSi dice \"ninguno\", \"cancelar\", \"ya no\", \"otro día\" = confirmo_reunion: false\n\nIMPORTANTE: Responde SOLO con el JSON puro, sin bloques de código, sin ```json, sin ``` al inicio ni al final.",
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        208,
+        2400
+      ],
+      "id": "27576373-9b9c-4b0f-a54e-8be6f2e071cd",
+      "name": "Basic LLM Chain5"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "gpt-4o-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        208,
+        2576
+      ],
+      "id": "71dc9f18-c100-4a0e-8ca6-94c2a2a4117c",
+      "name": "OpenAI Chat Model5",
+      "credentials": {
+        "openAiApi": {
+          "id": "n2NAA6AlYKaS8zfn",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "6b8eb962-3fa8-4681-80c4-d73d07ac8376",
+              "leftValue": "={{ JSON.parse($('Basic LLM Chain5').item.json.text).confirmo_reunion.toString() }}",
+              "rightValue": "true",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        560,
+        2400
+      ],
+      "id": "5d57907c-66c9-4a2f-8a5a-6293a1e0f1f4",
+      "name": "If3"
+    },
+    {
+      "parameters": {
+        "calendar": {
+          "__rl": true,
+          "value": "{{COMPANY_EMAIL}}",
+          "mode": "list",
+          "cachedResultName": "{{COMPANY_EMAIL}}"
+        },
+        "start": "={{ JSON.parse($('Basic LLM Chain5').item.json.text).fecha_iso }}",
+        "end": "={{ DateTime.fromISO(JSON.parse($('Basic LLM Chain5').item.json.text).fecha_iso).plus({hours: 1}).toISO() }}",
+        "additionalFields": {
+          "summary": "=Reunión LUMA - {{ JSON.parse($('Basic LLM Chain5').item.json.text).nombre_cliente }}",
+          "conferenceDataVersion": 1,
+          "description": "=Cliente: {{ JSON.parse($('Basic LLM Chain5').item.json.text).nombre_cliente }}\nEmail: {{ JSON.parse($('Basic LLM Chain5').item.json.text).email_cliente }}\nServicio: {{ JSON.parse($('Basic LLM Chain5').item.json.text).servicio_interes ?? 'Por definir' }}"
+        }
+      },
+      "type": "n8n-nodes-base.googleCalendar",
+      "typeVersion": 1.3,
+      "position": [
+        832,
+        2320
+      ],
+      "id": "dd60dbcc-ef64-4a46-9c52-a1de4d897620",
+      "name": "Create an event1",
+      "credentials": {
+        "googleCalendarOAuth2Api": {
+          "id": "Yc9dyaMhUceJ4rfw",
+          "name": "Google Calendar OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "reply",
+        "messageId": "={{ $('Gmail Trigger1').item.json.id }}",
+        "message": "=<p>Estimado/a <b>{{ JSON.parse($('Basic LLM Chain5').item.json.text).nombre_cliente }}</b>,</p>  <p>¡Tu reunión ha sido confirmada! Aquí están los detalles:</p>  <p>📅 <b>Fecha:</b> {{ JSON.parse($('Basic LLM Chain5').item.json.text).fecha_legible }}<br> 🔗 <b>Link de Google Meet:</b> {{ $json.hangoutLink }}</p>  <p>Te esperamos. Si necesitas reagendar, responde este email.</p>  <br> <p>Saludos cordiales,<br> <b>Equipo LUMA Automatizaciones</b><br> contacto@lumaautomatizaciones.com<br> +52 55 1234 5678</p>",
+        "options": {
+          "emailType": "html"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        848,
+        2544
+      ],
+      "id": "0ee8dbaf-8226-441e-a2d3-908e921ce947",
+      "name": "Reply to a message7",
+      "webhookId": "5363b9db-e143-4ac4-a343-66b38228ea1e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xxwzb9hlFA5mLwdM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $('Gmail Trigger1').item.json.id }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1056,
+        2544
+      ],
+      "id": "7220e642-ad6c-4ed1-b9ba-c6eff3fe5219",
+      "name": "Mark a message as read6",
+      "webhookId": "db8db2a1-45b9-41a4-8f8a-f31de6a76f88",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xxwzb9hlFA5mLwdM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 23,
+        "unit": "hours"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1264,
+        2544
+      ],
+      "id": "f33b7f88-b5bd-45b8-aafd-5e81da823488",
+      "name": "Wait",
+      "webhookId": "02aa2a83-442b-426a-ad46-31fd2b42f3c8"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ JSON.parse($('Basic LLM Chain5').item.json.text).email_cliente }}",
+        "subject": "Recordatorio: Tu reunión con LUMA Automatizaciones mañana",
+        "message": "=<p>Estimado/a <b>{{ JSON.parse($('Basic LLM Chain5').item.json.text).nombre_cliente }}</b>,</p>\n<p>Te recordamos que mañana tienes una reunión con el equipo de <b>LUMA Automatizaciones</b>.</p>\n<p>📅 <b>Fecha:</b> {{ JSON.parse($('Basic LLM Chain5').item.json.text).fecha_legible }}<br>\n🔗 <b>Link de Google Meet:</b> {{ $('Create an event1').item.json.hangoutLink }}</p>\n<p>Si necesitas reagendar, responde este email con anticipación.</p>\n<br>\n<p>Saludos,<br><b>Equipo LUMA Automatizaciones</b></p>",
+        "options": {
+          "emailType": "html"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1472,
+        2544
+      ],
+      "id": "7f2d698b-0401-4efa-851a-729fd1267287",
+      "name": "Send a message1",
+      "webhookId": "fa53419a-3428-40e8-8972-19459214e9b4",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xxwzb9hlFA5mLwdM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 55,
+        "unit": "minutes"
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1680,
+        2544
+      ],
+      "id": "e653a9e1-993f-42e3-ba37-6760c36bd7d5",
+      "name": "Wait1",
+      "webhookId": "eff0d628-763f-41f6-9663-3f4920ff2819"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ JSON.parse($('Basic LLM Chain5').item.json.text).email_cliente }}",
+        "subject": "¡Tu reunión con LUMA Automatizaciones es en 1 hora!",
+        "message": "=<p>Estimado/a <b>{{ JSON.parse($('Basic LLM Chain5').item.json.text).nombre_cliente }}</b>,</p>\n<p>Tu reunión con <b>LUMA Automatizaciones</b> comienza en <b>1 hora</b>.</p>\n<p>🔗 <b>Únete aquí:</b> <a href=\"{{ $('Create an event1').item.json.hangoutLink }}\">{{ $('Create an event1').item.json.hangoutLink }}</a></p>\n<p>¡Te esperamos!</p>\n<br>\n<p>Saludos,<br><b>Equipo LUMA Automatizaciones</b></p>",
+        "options": {
+          "emailType": "html"
+        }
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1888,
+        2544
+      ],
+      "id": "3ae3dbb1-d642-43a6-af51-a23a6d4d1154",
+      "name": "Send a message2",
+      "webhookId": "7bc3d282-6bed-4be2-8294-3f7c25adb6d7",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xxwzb9hlFA5mLwdM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {},
+      "id": "804cb9ee-3157-4b13-86a3-2fcc3b4057ad",
+      "name": "No confirmo reunion",
+      "type": "n8n-nodes-base.noOp",
+      "position": [
+        832,
+        2560
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "operation": "markAsRead",
+        "messageId": "={{ $('Gmail Trigger').item.json.id }}"
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        3048,
+        1520
+      ],
+      "id": "b5d2c0fc-bd3c-4f2f-abe4-63ae82cc2033",
+      "name": "Mark as read (opciones cita)",
+      "webhookId": "217aa8a2-6610-4b62-86a0-4e60cdb81dc1",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xxwzb9hlFA5mLwdM",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1HxTIR_JuKeZE7VwK6G7MPlowpZDvGGTN7CAbgVZNvC4",
+          "mode": "list",
+          "cachedResultName": "candidatos_luma"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "prospectos",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Fecha": "={{ $now.toFormat('dd/MM/yyyy HH:mm') }}",
+            "Nombre": "={{ JSON.parse($('Basic LLM Chain2').item.json.text).nombre_cliente }}",
+            "Empresa": "={{ JSON.parse($('Basic LLM Chain2').item.json.text).empresa }}",
+            "Email": "={{ JSON.parse($('Basic LLM Chain2').item.json.text).email_cliente }}",
+            "Telefono": "={{ JSON.parse($('Basic LLM Chain2').item.json.text).telefono }}",
+            "Servicio": "={{ JSON.parse($('Basic LLM Chain2').item.json.text).servicio_interes }}",
+            "Necesidad": "={{ JSON.parse($('Basic LLM Chain2').item.json.text).descripcion_necesidad }}",
+            "Sentimiento": "={{ JSON.parse($('Basic LLM Chain2').item.json.text).sentimiento }}",
+            "Urgencia": "={{ JSON.parse($('Basic LLM Chain2').item.json.text).urgencia }}",
+            "Quiere_reunion": "={{ JSON.parse($('Basic LLM Chain2').item.json.text).quiere_reunion }}",
+            "Estado": "Nuevo"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1808,
+        1760
+      ],
+      "id": "2b156649-d318-4069-b5c8-c4d5fd01e20b",
+      "name": "Log prospecto en Sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "phOsxSrKTdEpfmON",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    }
+  ],
+  "pinData": {
+    "Email Summarization Chain": [
+      {
+        "json": {
+          "response": {
+            "text": "Davide contatta il negozio di tecnologia per richiedere informazioni in merito a: orari di apertura (compresi festivi e chiusure), assistenza tecnica (specificando dispositivi supportati come smartphone, computer, tablet), disponibilità di catalogo aggiornato/sito web, opzioni di consegna a domicilio o ritiro in negozio, sconti per studenti/aziende/clienti abituali, eventi/workshop tematici, programmi di riciclo/smaltimento ecologico, metodi di pagamento accettati (carte, PayPal, finanziamenti) e preventivi personalizzati per acquisti consistenti. Si rende disponibile per ulteriori chiarimenti e ringrazia per la risposta. (99 parole)"
+          }
+        }
+      }
+    ]
+  },
+  "connections": {
+    "OpenAI": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Write email",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Markdown": {
+      "main": [
+        [
+          {
+            "node": "Email Summarization Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get folder": {
+      "main": [
+        [
+          {
+            "node": "Download Files",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write email": {
+      "main": [
+        [
+          {
+            "node": "Review email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Review email": {
+      "main": [
+        [
+          {
+            "node": "Reply to a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download Files": {
+      "main": [
+        [
+          {
+            "node": "Qdrant Vector Store1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Token Splitter": {
+      "ai_textSplitter": [
+        [
+          {
+            "node": "Default Data Loader",
+            "type": "ai_textSplitter",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI 4-o-mini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Email Classifier",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Classifier": {
+      "main": [
+        [
+          {
+            "node": "Write email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Basic LLM Chain2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI1": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store1",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Refresh collection": {
+      "main": [
+        [
+          {
+            "node": "Get folder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Default Data Loader": {
+      "ai_document": [
+        [
+          {
+            "node": "Qdrant Vector Store1",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store": {
+      "ai_tool": [
+        [
+          {
+            "node": "Write email",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Email Summarization Chain": {
+      "main": [
+        [
+          {
+            "node": "Email Classifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "Refresh collection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "gpt-4o-mini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Email Summarization Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAi gpt-4o-mini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Review email",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Markdown",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply to a message": {
+      "main": [
+        [
+          {
+            "node": "Mark a message as read",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain1": {
+      "main": [
+        [
+          {
+            "node": "Reply to a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embeddings OpenAI2": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Qdrant Vector Store2",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Qdrant Vector Store2": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "Qdrant Vector Store2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get a message": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply to a message2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Reply to a message3",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply to a message2": {
+      "main": [
+        [
+          {
+            "node": "Mark a message as read1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply to a message3": {
+      "main": [
+        [
+          {
+            "node": "Mark a message as read2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply to a message1": {
+      "main": [
+        [
+          {
+            "node": "Mark a message as read3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark a message as read3": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain2": {
+      "main": [
+        [
+          {
+            "node": "If2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If2": {
+      "main": [
+        [
+          {
+            "node": "Get availability in a calendar",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Log prospecto en Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Reply to a message5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply to a message5": {
+      "main": [
+        [
+          {
+            "node": "Mark a message as read5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get availability in a calendar": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain3": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain3",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain4": {
+      "main": [
+        [
+          {
+            "node": "Reply to a message6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model4": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain4",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply to a message6": {
+      "main": [
+        [
+          {
+            "node": "Mark as read (opciones cita)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail Trigger1": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model5": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain5",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain5": {
+      "main": [
+        [
+          {
+            "node": "If3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If3": {
+      "main": [
+        [
+          {
+            "node": "Create an event1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No confirmo reunion",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create an event1": {
+      "main": [
+        [
+          {
+            "node": "Reply to a message7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reply to a message7": {
+      "main": [
+        [
+          {
+            "node": "Mark a message as read6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark a message as read6": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Send a message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message1": {
+      "main": [
+        [
+          {
+            "node": "Wait1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait1": {
+      "main": [
+        [
+          {
+            "node": "Send a message2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "5aa91f14-e88a-4a2f-bb79-fa28241fe051",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "36efcd8dadb991d0422ee7a320c1f96cb810eb2a0e33abb2d053b9deb67829cd"
+  },
+  "id": "UfIRUfaHgRnDCLjb",
+  "tags": []
+}

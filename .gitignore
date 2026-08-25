@@ -1,0 +1,61 @@
+# Credentials and sensitive files
+*.env
+.env
+.env.local
+.env.*.local
+
+# n8n credential files
+credentials.json
+.n8n/
+n8n_backup.json
+
+# API Keys and secrets
+*.key
+*.pem
+secrets.json
+config.json
+
+# Personal configuration files
+config.local.json
+.credentials
+.secrets
+
+# Temporary files
+*.tmp
+*.temp
+*.log
+
+# Operating system files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Node modules (if applicable)
+node_modules/
+package-lock.json
+yarn.lock
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Backups and archives
+*.backup
+*.bak
+*.zip
+*.tar.gz
+
+# IDE files
+*.swp
+*.swo
+*~
+.project
+.classpath
+
+# Don't ignore the sanitized workflow
+!LUMA_workflow_mejorado_sanitized.json
+
+# But ignore the original with credentials
+LUMA_workflow_mejorado.json
